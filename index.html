@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escala Anual</title>
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1c1c1a;--mut:#6b6b66;--bd:#e2e2dd;--ac:#2563eb;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#151514;--card:#201f1e;--tx:#f1f0ec;--mut:#a3a29c;--bd:#35332f;--ac:#6ea0ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#151514;--card:#201f1e;--tx:#f1f0ec;--mut:#a3a29c;--bd:#35332f;--ac:#6ea0ff;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+p.s{color:var(--mut);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+select,input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 8px}
+input[type=number]{width:80px}
+button{font:inherit;cursor:pointer;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:6px 12px}
+button.on{outline:3px solid var(--ac)}
+.brush{display:flex;align-items:center;gap:6px;padding:4px;border:1px solid var(--bd);border-radius:10px;cursor:pointer}
+.brush.on{outline:3px solid var(--ac)}
+.brush i{width:18px;height:18px;border-radius:5px;display:block}
+.brush input{width:110px;padding:3px 6px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.wd{font-size:11px;color:var(--mut);text-align:center}
+.d{aspect-ratio:1/1;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;font-weight:600;user-select:none}
+#ed{touch-action:none;max-width:420px}
+#ed .d{font-size:15px;cursor:pointer;aspect-ratio:auto;height:44px}
+#yr{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.mo{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px}
+.mo h3{margin:0 0 6px;font-size:14px;text-transform:capitalize}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:flex;align-items:center;gap:6px;font-size:13px}
+.chip i{width:14px;height:14px;border-radius:4px;display:block}
+.info{color:var(--mut);font-size:13px}
+@media print{.noprint{display:none}body{background:#fff;color:#000}.mo,.card{break-inside:avoid}.d{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+<h1>Projetor de Escala Anual</h1>
+<p class="s noprint">Marque a escala de um mês e o site repete o padrão pelo ano inteiro.</p>
+
+<section class="card noprint">
+<h2>1. Informe seu mês de escala</h2>
+<div class="row">
+<select id="mes"></select>
+<input type="number" id="ano" min="2000" max="2100">
+</div>
+<div class="row" id="pal"></div>
+<p class="info">Escolha um tipo de turno e clique (ou arraste) sobre os dias. Dá para renomear os turnos.</p>
+<div class="cal" id="ed"></div>
+</section>
+
+<section class="card noprint">
+<h2>2. Como repetir o padrão</h2>
+<div class="row">
+<label><input type="radio" name="md" value="sem"> Por semanas:</label> <input type="number" id="sem" min="1" max="4" value="4"> <span class="info">semanas (na última, volta à 1ª)</span>
+<label><input type="radio" name="md" value="mes"> Repetir o mês inteiro (volta ao dia 1 no fim)</label>
+<label><input type="radio" name="md" value="auto"> Detectar ciclo curto</label>
+<label><input type="radio" name="md" value="man"> Ciclo manual:</label>
+<input type="number" id="man" min="1" max="31" value="7"> <span class="info">dias</span>
+</div>
+<p class="info" id="cic"></p>
+</section>
+
+<section>
+<div class="row"><h2 id="tit" style="margin:0"></h2><button class="noprint" onclick="window.print()">Imprimir / PDF</button></div>
+<div class="chips" id="leg"></div>
+<div id="yr"></div>
+</section>
+</main>
+<script>
+var CORES=['#6b7280','#d97706','#ea580c','#4f46e5','#dc2626'];
+var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+var S={m:new Date().getMonth(),y:new Date().getFullYear(),names:['Folga','Manhã','Tarde','Noite','Plantão 24h'],grid:[],brush:1,mode:'auto',man:7};
+try{var sv=localStorage.getItem('escala-anual');if(sv)Object.assign(S,JSON.parse(sv))}catch(e){}
+if(S.v3!==1){S.mode='sem';S.sem=4;S.v3=1}
+function save(){try{localStorage.setItem('escala-anual',JSON.stringify(S))}catch(e){}}
+function dim(y,m){return new Date(y,m+1,0).getDate()}
+function fit(){var n=dim(S.y,S.m),g=[];for(var i=0;i<n;i++)g.push(S.grid[i]==null?0:S.grid[i]);S.grid=g}
+function period(){
+  var g=S.grid,n=g.length;
+  if(S.mode==='sem')return Math.max(1,Math.min(n,(+S.sem||4)*7));
+  if(S.mode==='mes')return n;
+  if(S.mode==='man')return Math.max(1,Math.min(n,+S.man||1));
+  for(var p=1;p<n;p++){var ok=true;for(var i=p;i<n;i++){if(g[i]!==g[i-p]){ok=false;break}}if(ok)return p}
+  return n;
+}
+function tipo(y,m,d,p){
+  var off=Math.round((Date.UTC(y,m,d)-Date.UTC(S.y,S.m,1))/864e5);
+  return S.grid[((off%p)+p)%p];
+}
+function head(){return ['D','S','T','Q','Q','S','S'].map(function(x){return '<div class="wd">'+x+'</div>'}).join('')}
+function cell(t,d,extra){return '<div class="d" '+(extra||'')+' style="background:'+CORES[t]+'">'+d+'</div>'}
+function renderPal(){
+  document.getElementById('pal').innerHTML=S.names.map(function(n,i){
+    return '<div class="brush'+(S.brush===i?' on':'')+'" data-b="'+i+'"><i style="background:'+CORES[i]+'"></i><input data-n="'+i+'" value="'+n.replace(/"/g,'&quot;')+'"></div>';
+  }).join('');
+}
+function renderEd(){
+  fit();var n=S.grid.length,h=head(),f=new Date(S.y,S.m,1).getDay();
+  for(var i=0;i<f;i++)h+='<div></div>';
+  for(i=0;i<n;i++)h+=cell(S.grid[i],i+1,'data-i="'+i+'"');
+  document.getElementById('ed').innerHTML=h;
+}
+function renderYear(){
+  fit();var p=period(),cnt=S.names.map(function(){return 0}),h='';
+  for(var m=0;m<12;m++){
+    var n=dim(S.y,m),f=new Date(S.y,m,1).getDay();
+    h+='<div class="mo"><h3>'+MESES[m]+'</h3><div class="cal">'+head();
+    for(var i=0;i<f;i++)h+='<div></div>';
+    for(var d=1;d<=n;d++){var t=tipo(S.y,m,d,p);cnt[t]++;h+=cell(t,d)}
+    h+='</div></div>';
+  }
+  document.getElementById('yr').innerHTML=h;
+  document.getElementById('tit').textContent='Escala de '+S.y;
+  document.getElementById('leg').innerHTML=S.names.map(function(nm,i){
+    return cnt[i]?'<span class="chip"><i style="background:'+CORES[i]+'"></i>'+nm.replace(/</g,'&lt;')+': '+cnt[i]+' dias</span>':'';
+  }).join('');
+  document.getElementById('cic').textContent=S.mode==='mes'?'Ciclo de '+p+' dias: ao chegar no dia '+p+', a escala volta ao dia 1 e segue repetindo. Se o seu ciclo for diferente do tamanho do mês (ex.: 30 dias num mês de 31), use o ciclo manual.':(S.mode==='auto'?'Ciclo detectado: ':'Ciclo usado: ')+p+(p===1?' dia.':' dias.');
+}
+function paint(c){
+  var i=+c.dataset.i;
+  if(S.grid[i]!==S.brush){S.grid[i]=S.brush;c.style.background=CORES[S.brush];save();renderYear()}
+}
+var mes=document.getElementById('mes');
+mes.innerHTML=MESES.map(function(x,i){return '<option value="'+i+'">'+x.charAt(0).toUpperCase()+x.slice(1)+'</option>'}).join('');
+mes.value=S.m;
+var ano=document.getElementById('ano');ano.value=S.y;
+mes.onchange=function(){S.m=+mes.value;save();renderEd();renderYear()};
+ano.onchange=function(){S.y=+ano.value||S.y;save();renderEd();renderYear()};
+document.getElementById('man').value=S.man;
+document.getElementById('sem').value=S.sem;
+document.getElementById('sem').oninput=function(){S.sem=+this.value;S.mode='sem';document.querySelectorAll('input[name=md]').forEach(function(r){r.checked=r.value==='sem'});save();renderYear()};
+document.getElementById('man').oninput=function(){S.man=+this.value;S.mode='man';document.querySelectorAll('input[name=md]').forEach(function(r){r.checked=r.value==='man'});save();renderYear()};
+document.querySelectorAll('input[name=md]').forEach(function(r){
+  r.checked=r.value===S.mode;
+  r.onchange=function(){S.mode=r.value;save();renderYear()};
+});
+var pal=document.getElementById('pal');
+pal.addEventListener('click',function(e){
+  var b=e.target.closest('[data-b]');if(!b)return;
+  S.brush=+b.dataset.b;save();
+  pal.querySelectorAll('.brush').forEach(function(x){x.classList.toggle('on',+x.dataset.b===S.brush)});
+});
+pal.addEventListener('input',function(e){
+  var i=e.target.dataset.n;if(i==null)return;
+  S.names[+i]=e.target.value||'Turno '+(+i+1);save();renderYear();
+});
+var ed=document.getElementById('ed'),down=false;
+ed.addEventListener('pointerdown',function(e){var c=e.target.closest('[data-i]');if(!c)return;down=true;paint(c)});
+ed.addEventListener('pointermove',function(e){
+  if(!down)return;
+  var el=document.elementFromPoint(e.clientX,e.clientY),c=el&&el.closest?el.closest('[data-i]'):null;
+  if(c&&ed.contains(c))paint(c);
+});
+addEventListener('pointerup',function(){down=false});
+addEventListener('pointercancel',function(){down=false});
+renderPal();renderEd();renderYear();
+</script>
+</body>
+</html>
